@@ -425,7 +425,13 @@
     for(var i=0;i<81;i++) if(val(i)===n && S.sol[i]===n) conta++;
     return conta===9;
   }
-  function primaCifra(){ for(var n=1;n<=9;n++) if(!cifraCompleta(n)) return n; return 0; }
+  function prossimaCifra(attuale){
+    for(var passo=1;passo<=9;passo++){
+      var n=(attuale+passo-1)%9+1;
+      if(!cifraCompleta(n)) return n;
+    }
+    return 0;
+  }
   function segnaCifre(){
     for(var z=0;z<bCifre.length;z++){
       var b=bCifre[z], n=+b.dataset.cifra;
@@ -824,7 +830,7 @@
         var u=unitaChiuse(i);
         if(u.length) S.impulsi.push({t:adesso(), d:950, c:u, k:1});
       }
-      if(cifraCompleta(v)) S.cifra=primaCifra();
+      if(cifraCompleta(v)) S.cifra=prossimaCifra(v);
     }
     if(!S.fatto && completa()){
       S.fatto=true; S.fattoT=adesso();
