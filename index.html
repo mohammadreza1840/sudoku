@@ -62,11 +62,37 @@
 
   .azioni button{color:#5c5751}
   .azioni button:hover{color:var(--ottone)}
+  .rapido{
+    position:fixed; left:24px; bottom:calc(var(--taskbar, 120px) + 22px + env(safe-area-inset-bottom, 0px)); z-index:6;
+    display:flex; align-items:center; gap:9px; min-height:28px;
+    color:var(--fumo); font-size:9px; letter-spacing:.12em; cursor:pointer;
+  }
+  .rapido input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .interruttore{
+    position:relative; width:28px; height:14px; box-sizing:border-box;
+    border:1px solid #575149; border-radius:8px; transition:border-color .2s,background .2s;
+  }
+  .interruttore::after{
+    content:""; position:absolute; left:3px; top:3px; width:6px; height:6px;
+    border-radius:50%; background:var(--fumo); transition:transform .2s,background .2s;
+  }
+  .rapido input:checked + .interruttore{border-color:var(--ottone);background:rgba(210,167,94,.15)}
+  .rapido input:checked + .interruttore::after{transform:translateX(14px);background:var(--ottone)}
+  .rapido input:checked ~ .nome-rapido,.rapido:hover{color:var(--avorio)}
+  .rapido input:focus-visible + .interruttore{outline:1px solid var(--ottone);outline-offset:4px}
+  @media (max-width:600px){.rapido{left:16px;bottom:calc(var(--taskbar, 120px) + 68px + env(safe-area-inset-bottom, 0px))}}
+  @media (prefers-reduced-motion:reduce){.interruttore,.interruttore::after{transition:none}}
 </style>
 </head>
 <body>
 
 <canvas id="tela"></canvas>
+
+<label class="rapido" title="Fill editable cells with the highlighted digit">
+  <input type="checkbox" id="rapido" role="switch" aria-label="Quick entry">
+  <span class="interruttore" aria-hidden="true"></span>
+  <span class="nome-rapido">quick entry</span>
+</label>
 
 <div class="barra">
   <div class="gruppo">
@@ -92,7 +118,7 @@
   var NOMI = ["easy","medium","hard"];
   var S = {
     dati:new Int8Array(81), sol:new Int8Array(81), mie:new Int8Array(81),
-    livello:1, sel:-1, selT:0, cifra:0, impulsi:[], inizio:0, durata:0,
+    livello:1, sel:-1, selT:0, cifra:0, rapido:false, impulsi:[], inizio:0, durata:0,
     aiuti:true, raggio:0.60, scala:0.66, basso:120,
     fatto:false, fattoT:0
   };
@@ -727,6 +753,13 @@
   function tocca(x,y){
     muoviA(x,y);
     var i=cellaDa(x,y);
+    if(S.rapido && S.sel<0 && i>=0){
+      if(S.cifra && !S.dati[i]){
+        if(val(i)!==S.cifra) scrivi(i,S.cifra);
+        sporca(); return;
+      }
+      if(val(i)){ S.cifra=val(i); sporca(); return; }
+    }
     if(S.sel>=0){
       var sc=scelta(x,y);
       if(sc!==null) scrivi(S.sel,sc);
@@ -750,6 +783,10 @@
     else if(e.key==="Escape"){ S.sel=-1; S.cifra=0; sporca(); }
   });
   window.addEventListener("resize",misura);
+
+  document.getElementById("rapido").addEventListener("change",function(){
+    S.rapido=this.checked; S.sel=-1; sporca();
+  });
 
   var bLiv=document.querySelectorAll("[data-liv]");
   function segnaLivello(){ for(var z=0;z<bLiv.length;z++) bLiv[z].setAttribute("aria-pressed",String(+bLiv[z].dataset.liv===S.livello)); }
