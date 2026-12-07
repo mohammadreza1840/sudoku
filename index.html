@@ -81,12 +81,40 @@
   .rapido input:checked ~ .nome-rapido,.rapido:hover{color:var(--avorio)}
   .rapido input:focus-visible + .interruttore{outline:1px solid var(--ottone);outline-offset:4px}
   @media (max-width:600px){.rapido{left:16px;bottom:calc(var(--taskbar, 120px) + 68px + env(safe-area-inset-bottom, 0px))}}
-  @media (prefers-reduced-motion:reduce){.interruttore,.interruttore::after{transition:none}}
+  .cifre{
+    position:fixed; z-index:4; display:grid; grid-template-columns:repeat(9,minmax(0,1fr));
+    gap:var(--cifra-gap,6px);
+  }
+  .cifre button{
+    min-width:0; min-height:0; box-sizing:border-box; height:100%; padding:0; letter-spacing:0;
+    border:1px solid rgba(210,167,94,.35); background:rgba(228,214,188,.075);
+    color:var(--avorio); font:500 var(--cifra-font,24px)/1 "Bodoni Moda",Didot,serif;
+    transition:color .2s,border-color .2s,background .2s,opacity .2s;
+  }
+  .cifre button::after{display:none}
+  .cifre button:hover:not(:disabled),.cifre button[aria-pressed="true"]{
+    border-color:var(--ottone); background:rgba(233,190,113,.22); color:#fff3da;
+    text-shadow:0 0 12px rgba(210,167,94,.55);
+  }
+  .cifre button:disabled{opacity:.22;cursor:default}
+  @media (prefers-reduced-motion:reduce){.interruttore,.interruttore::after,.cifre button{transition:none}}
 </style>
 </head>
 <body>
 
 <canvas id="tela"></canvas>
+
+<div class="cifre" id="cifre" role="group" aria-label="Select digit">
+  <button type="button" data-cifra="1" aria-label="Select digit 1" aria-pressed="false">1</button>
+  <button type="button" data-cifra="2" aria-label="Select digit 2" aria-pressed="false">2</button>
+  <button type="button" data-cifra="3" aria-label="Select digit 3" aria-pressed="false">3</button>
+  <button type="button" data-cifra="4" aria-label="Select digit 4" aria-pressed="false">4</button>
+  <button type="button" data-cifra="5" aria-label="Select digit 5" aria-pressed="false">5</button>
+  <button type="button" data-cifra="6" aria-label="Select digit 6" aria-pressed="false">6</button>
+  <button type="button" data-cifra="7" aria-label="Select digit 7" aria-pressed="false">7</button>
+  <button type="button" data-cifra="8" aria-label="Select digit 8" aria-pressed="false">8</button>
+  <button type="button" data-cifra="9" aria-label="Select digit 9" aria-pressed="false">9</button>
+</div>
 
 <label class="rapido" title="Fill editable cells with the highlighted digit">
   <input type="checkbox" id="rapido" role="switch" aria-label="Quick entry">
@@ -120,8 +148,9 @@
     dati:new Int8Array(81), sol:new Int8Array(81), mie:new Int8Array(81),
     livello:1, sel:-1, selT:0, cifra:0, rapido:false, impulsi:[], inizio:0, durata:0,
     aiuti:true, raggio:0.60, scala:0.66, basso:120,
-    fatto:false, fattoT:0
+    fatto:false, fattoT:0, errori:0
   };
+  var pannello=document.getElementById("cifre"), bCifre=document.querySelectorAll("[data-cifra]");
 
   function mescola(a){for(var i=a.length-1;i>0;i--){var j=(Math.random()*(i+1))|0,t=a[i];a[i]=a[j];a[j]=t;}return a;}
   function ok(g,i,v){
@@ -303,14 +332,14 @@
     }
     var pieno=scelto, g=scelta1;
     S.sol=pieno; S.dati=g; S.mie=new Int8Array(81);
-    S.sel=-1; S.cifra=0; S.fatto=false; S.impulsi=[]; S.inizio=0; S.durata=0;
+    S.sel=-1; S.cifra=0; S.fatto=false; S.impulsi=[]; S.inizio=0; S.durata=0; S.errori=0;
     salva(); sporca();
   }
 
   function salva(){
     try{ localStorage.setItem(CHIAVE, JSON.stringify({
       d:Array.from(S.dati), s:Array.from(S.sol), m:Array.from(S.mie), l:S.livello,
-      i:S.inizio, t:S.durata
+      i:S.inizio, t:S.durata, e:S.errori
     })); }catch(e){}
   }
   function carica(){
@@ -321,6 +350,7 @@
       S.dati=Int8Array.from(o.d); S.sol=Int8Array.from(o.s); S.mie=Int8Array.from(o.m);
       if(typeof o.l==="number") S.livello=o.l;
       S.inizio=o.i||0; S.durata=o.t||0;
+      S.errori=Number.isFinite(o.e) && o.e>=0 ? Math.floor(o.e) : 0;
       S.fatto=completa(); if(S.fatto) S.fattoT=-99999;
       return true;
     }catch(e){ return false; }
@@ -376,7 +406,20 @@
   var grana=null;
   var W=0,H=0,HU=0,DPR=1,LATO=0,CEL=0,VANO=0,X0=0,Y0=0,CY=0,dirty=true;
 
-  function sporca(){ dirty=true; }
+  function cifraCompleta(n){
+    var conta=0;
+    for(var i=0;i<81;i++) if(val(i)===n && S.sol[i]===n) conta++;
+    return conta===9;
+  }
+  function primaCifra(){ for(var n=1;n<=9;n++) if(!cifraCompleta(n)) return n; return 0; }
+  function segnaCifre(){
+    for(var z=0;z<bCifre.length;z++){
+      var b=bCifre[z], n=+b.dataset.cifra;
+      b.disabled=cifraCompleta(n);
+      b.setAttribute("aria-pressed",String(S.cifra===n));
+    }
+  }
+  function sporca(){ dirty=true; segnaCifre(); }
   function misura(){
     DPR=Math.min(window.devicePixelRatio||1,2);
     W=window.innerWidth; H=window.innerHeight;
@@ -386,11 +429,17 @@
     HU=Math.max(240, H - S.basso);
     LATO=Math.min(W,HU)*S.scala;
     LATO=Math.max(190, Math.min(LATO, Math.min(W,HU)-96));
+    document.documentElement.style.setProperty("--taskbar", S.basso+"px");
+    var barra=document.querySelector(".barra"), limite=barra.hidden ? HU : barra.getBoundingClientRect().top-16;
+    LATO=Math.max(190, Math.min(LATO, (limite-HU/2)/0.66));
     VANO=LATO*0.016;
     CEL=(LATO-2*VANO)/9;
     X0=(W-LATO)/2; Y0=(HU-LATO)/2;
     CY=Y0+LATO/2;
-    document.documentElement.style.setProperty("--taskbar", S.basso+"px");
+    pannello.style.left=X0+"px"; pannello.style.top=(Y0+LATO+CEL*0.24)+"px";
+    pannello.style.width=LATO+"px"; pannello.style.height=(CEL*0.70)+"px";
+    pannello.style.setProperty("--cifra-gap",Math.max(3,VANO/2)+"px");
+    pannello.style.setProperty("--cifra-font",Math.round(CEL*0.55)+"px");
     grana=null; sporca();
   }
   function px(c){ return X0 + c*CEL + ((c/3)|0)*VANO; }
@@ -452,7 +501,7 @@
         g.fillStyle=S.fatto ? "#f7e6c4" : "#f3ecdd";
       }else{
         g.font='italic 500 '+Math.round(CEL*0.68)+'px "Bodoni Moda", Didot, "Times New Roman", serif';
-        g.fillStyle=S.fatto ? "#f0c97e" : ((S.aiuti && inConflitto(i)) ? "#cf6d60" : "#e7b366");
+        g.fillStyle=S.fatto ? "#f0c97e" : ((S.aiuti && v!==S.sol[i]) ? "#cf6d60" : "#e7b366");
       }
       if(mio || v===S.cifra){ g.shadowColor=v===S.cifra?"rgba(210,167,94,0.75)":"rgba(210,167,94,0.55)"; g.shadowBlur=CEL*(v===S.cifra?0.50:0.34); }
       g.fillText(String(v), cx(i), cy(i)+CEL*0.03);
@@ -468,7 +517,7 @@
     g.textAlign="right"; g.textBaseline="alphabetic";
     if("letterSpacing" in g) g.letterSpacing="0.26em";
     g.fillStyle = S.fatto ? "rgba(233,190,113,0.98)" : (piena() ? "rgba(207,109,96,0.85)" : "rgba(236,227,209,0.42)");
-    g.fillText(eti, X0+LATO, Y0+LATO+CEL*0.62);
+    g.fillText(eti, X0+LATO, Y0+LATO+CEL*1.40);
     if("letterSpacing" in g) g.letterSpacing="0px";
 
     dirty=false;
@@ -719,6 +768,8 @@
     if("letterSpacing" in ctx) ctx.letterSpacing="0.22em";
     ctx.fillStyle = S.fatto ? "rgba(233,190,113,0.92)" : (S.inizio ? "rgba(236,227,209,0.58)" : "rgba(236,227,209,0.26)");
     ctx.fillText(orologio(ms), X0+LATO, Y0-CEL*0.42);
+    ctx.textAlign="left"; ctx.fillStyle="#cf6d60";
+    ctx.fillText("errors  "+S.errori, X0, Y0-CEL*0.42);
     ctx.restore();
 
     disegnaCorona(t);
@@ -733,12 +784,14 @@
     if(v && !S.inizio) S.inizio=Date.now();
     if(v){
       var urto=scontri(i,v);
-      if(urto.length){
+      if(v!==S.sol[i]){
+        S.errori++;
         S.impulsi.push({t:adesso(), d:1150, c:urto.concat([i]), k:0});
       }else{
         var u=unitaChiuse(i);
         if(u.length) S.impulsi.push({t:adesso(), d:950, c:u, k:1});
       }
+      if(cifraCompleta(v)) S.cifra=primaCifra();
     }
     if(!S.fatto && completa()){
       S.fatto=true; S.fattoT=adesso();
@@ -754,11 +807,8 @@
     muoviA(x,y);
     var i=cellaDa(x,y);
     if(S.rapido && S.sel<0 && i>=0){
-      if(S.cifra && !S.dati[i]){
-        if(val(i)!==S.cifra) scrivi(i,S.cifra);
-        sporca(); return;
-      }
       if(val(i)){ S.cifra=val(i); sporca(); return; }
+      if(S.cifra){ scrivi(i,S.cifra); return; }
     }
     if(S.sel>=0){
       var sc=scelta(x,y);
@@ -784,6 +834,10 @@
   });
   window.addEventListener("resize",misura);
 
+  for(var z=0;z<bCifre.length;z++) (function(b){
+    b.addEventListener("click",function(){ S.cifra=+b.dataset.cifra; S.sel=-1; sporca(); });
+  })(bCifre[z]);
+
   document.getElementById("rapido").addEventListener("change",function(){
     S.rapido=this.checked; S.sel=-1; sporca();
   });
@@ -795,7 +849,7 @@
   })(bLiv[q]);
   document.getElementById("nuova").addEventListener("click",function(){ nuovaGriglia(S.livello); });
   document.getElementById("svuota").addEventListener("click",function(){
-    S.mie=new Int8Array(81); S.fatto=false; S.sel=-1; S.cifra=0; S.impulsi=[]; S.inizio=0; S.durata=0; salva(); sporca();
+    S.mie=new Int8Array(81); S.fatto=false; S.sel=-1; S.cifra=0; S.impulsi=[]; S.inizio=0; S.durata=0; S.errori=0; salva(); sporca();
   });
 
   var avvio=Date.now();
@@ -807,9 +861,9 @@
       case "spazioBasso": S.basso=+v; misura(); break;
       case "dimensioneGriglia": S.scala=(+v)/100; misura(); break;
       case "mostraAiuti": S.aiuti=!!v; sporca(); break;
-      case "mostraBarra": document.querySelector(".barra").hidden = !v; break;
+      case "mostraBarra": document.querySelector(".barra").hidden = !v; misura(); break;
       case "nuovaPartita": if(!appena) nuovaGriglia(S.livello); break;
-      case "cancellaTutto": if(!appena){ S.mie=new Int8Array(81); S.fatto=false; S.sel=-1; S.cifra=0; S.impulsi=[]; S.inizio=0; S.durata=0; salva(); sporca(); } break;
+      case "cancellaTutto": if(!appena){ S.mie=new Int8Array(81); S.fatto=false; S.sel=-1; S.cifra=0; S.impulsi=[]; S.inizio=0; S.durata=0; S.errori=0; salva(); sporca(); } break;
     }
   };
   window.livelyWallpaperPlaybackChanged=function(d){
@@ -820,9 +874,9 @@
 
   misura();
   if(!carica()) nuovaGriglia(S.livello);
-  segnaLivello();
+  segnaLivello(); sporca();
   luce.x=luce.tx=W/2; luce.y=luce.ty=CY;
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(sporca);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(misura);
   tPrec=performance.now();
   rafId=requestAnimationFrame(frame);
 })();
