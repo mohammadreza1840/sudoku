@@ -3,7 +3,7 @@
   "Title": "Sudoku",
   "Thumbnail": "thumbnail.jpg",
   "Preview": "preview.gif",
-  "Desc": "A sudoku engraved on nine dark plates: click a cell and a ring of digits opens around it, while the cursor warms whatever it passes over.",
+  "Desc": "A sudoku engraved on nine dark plates: click a cell to select a digit. Middle-click a cell to clear your entry and notes, or click outside the cells to cycle through incomplete digits. Desktop middle-click requires the optional desktop-input bridge; see README.md.",
   "Author": "Dre",
   "License": "",
   "Contact": "",

@@ -840,6 +840,11 @@
     salva(); sporca();
   }
 
+  function cancellaCella(i){
+    if(i<0 || S.dati[i] || (!S.mie[i] && !S.note[i])) return;
+    S.mie[i]=0; S.note[i]=0; S.fatto=false; S.fattoT=0; S.impulsi=[];
+    salva(); sporca();
+  }
   function muoviA(x,y){ mx=x; my=y; dentro=true; luce.tx=mx; luce.ty=my; ultimoMouse=adesso(); }
   function muovi(e){ muoviA(e.clientX,e.clientY); }
   function tocca(x,y){
@@ -865,7 +870,17 @@
   document.addEventListener("mousemove",muovi,{passive:true});
   tela.addEventListener("pointerleave",function(){dentro=false;},{passive:true});
 
-  tela.addEventListener("pointerdown",function(e){ tocca(e.clientX,e.clientY); });
+  document.addEventListener("pointerdown",function(e){
+    if(e.button===1){
+      e.preventDefault();
+      var i=cellaDa(e.clientX,e.clientY);
+      if(i>=0) cancellaCella(i);
+      else{ S.cifra=prossimaCifra(S.cifra); S.sel=-1; sporca(); }
+      return;
+    }
+    if(e.target===tela) tocca(e.clientX,e.clientY);
+  });
+  document.addEventListener("auxclick",function(e){ if(e.button===1) e.preventDefault(); });
 
   window.addEventListener("keydown",function(e){
     var h=(S.sel>=0)?S.sel:cellaDa(mx,my);
